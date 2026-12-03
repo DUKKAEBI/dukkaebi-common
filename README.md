@@ -38,9 +38,9 @@ repositories {
 
 ```kotlin
 dependencies {
-    implementation("com.ducami:common-core:0.1.0")
-    implementation("com.ducami:common-web:0.1.0")
-    implementation("com.ducami:common-security:0.1.0")
+    implementation("com.ducami:common-core:0.1.2")
+    implementation("com.ducami:common-web:0.1.2")
+    implementation("com.ducami:common-security:0.1.2")
 }
 ```
 
