@@ -1,0 +1,2 @@
+com.ducami.common.security.autoconfigure.ServletSecurityAutoConfiguration
+com.ducami.common.security.autoconfigure.ReactiveSecurityAutoConfiguration

@@ -1,0 +1,9 @@
+dependencies {
+    "api"(project(":common-core"))
+    "api"("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
+    "implementation"("org.springframework.boot:spring-boot-autoconfigure")
+    "compileOnly"("org.springframework.boot:spring-boot-starter-webmvc")
+    "compileOnly"("org.springframework:spring-webflux")
+    "compileOnly"("org.projectlombok:lombok")
+    "annotationProcessor"("org.projectlombok:lombok")
+}
