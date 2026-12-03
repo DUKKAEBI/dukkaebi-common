@@ -7,13 +7,11 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.AbstractOAuth2TokenAuthenticationToken;
 import org.springframework.util.Assert;
 
-public final class DukkaebiJwtAuthenticationToken extends AbstractOAuth2TokenAuthenticationToken<Jwt> {
+public final class DukkaebiJwtAuthenticationToken
+        extends AbstractOAuth2TokenAuthenticationToken<Jwt> {
 
     public DukkaebiJwtAuthenticationToken(
-            Jwt jwt,
-            JwtPrincipal principal,
-            Collection<? extends GrantedAuthority> authorities
-    ) {
+            Jwt jwt, JwtPrincipal principal, Collection<? extends GrantedAuthority> authorities) {
         super(jwt, principal, jwt, authorities);
         setAuthenticated(true);
     }
@@ -42,7 +40,8 @@ public final class DukkaebiJwtAuthenticationToken extends AbstractOAuth2TokenAut
         return new Builder(this);
     }
 
-    public static final class Builder extends AbstractOAuth2TokenAuthenticationBuilder<Jwt, Builder> {
+    public static final class Builder
+            extends AbstractOAuth2TokenAuthenticationBuilder<Jwt, Builder> {
 
         private Builder(DukkaebiJwtAuthenticationToken token) {
             super(token);

@@ -10,11 +10,7 @@ import org.jspecify.annotations.Nullable;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ErrorResponse(
-        String code,
-        String message,
-        @Nullable Map<String, String> detail,
-        Instant timestamp
-) {
+        String code, String message, @Nullable Map<String, String> detail, Instant timestamp) {
 
     public ErrorResponse {
         Objects.requireNonNull(code, "code");
@@ -31,11 +27,7 @@ public record ErrorResponse(
         this(code, null, Instant.now());
     }
 
-    public ErrorResponse(
-            StatusCode code,
-            @Nullable Map<String, String> detail,
-            Instant timestamp
-    ) {
+    public ErrorResponse(StatusCode code, @Nullable Map<String, String> detail, Instant timestamp) {
         this(code.getCode(), code.getMessage(), detail, timestamp);
     }
 

@@ -70,4 +70,9 @@ dukkaebi:
 
 ## 빌드와 배포
 
-`./gradlew check`가 세 모듈을 검사합니다. 새 버전을 배포하려면 `gradle.properties`의 `commonVersion`을 올리고 GitHub Actions의 `Publish GitHub Packages` 워크플로를 실행합니다. 워크플로는 테스트를 실행한 뒤 저장소의 `GITHUB_TOKEN`으로 세 모듈을 게시합니다.
+`./gradlew check`가 세 모듈의 포맷과 테스트를 검사합니다. `v1.0.1`처럼 `v`로 시작하는 버전 태그를 푸시하면 GitHub Actions가 태그를 가리키는 커밋을 검사한 뒤 세 모듈을 GitHub Packages에 게시합니다. Maven 버전은 태그에서 `v`를 뺀 `1.0.1`입니다.
+
+```bash
+git tag v1.0.1
+git push origin v1.0.1
+```

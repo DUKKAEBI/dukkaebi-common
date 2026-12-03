@@ -1,7 +1,9 @@
 name: Publish GitHub Packages
 
 on:
-  workflow_dispatch:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
 
 permissions:
   contents: read
@@ -9,6 +11,7 @@ permissions:
 
 jobs:
   publish:
+    if: ${{ !github.event.deleted }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -18,10 +21,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Run tests
-        run: ./gradlew test
+      - name: Set package version
+        run: printf 'PACKAGE_VERSION=%s\n' "${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      - name: Run checks
+        run: ./gradlew check -PcommonVersion="$PACKAGE_VERSION"
       - name: Publish Maven packages
-        run: ./gradlew publish
+        run: ./gradlew publish -PcommonVersion="$PACKAGE_VERSION"
         env:
           ORG_GRADLE_PROJECT_GitHubPackagesUsername: ${{ github.actor }}
           ORG_GRADLE_PROJECT_GitHubPackagesPassword: ${{ secrets.GITHUB_TOKEN }}
