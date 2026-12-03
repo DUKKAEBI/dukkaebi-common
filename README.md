@@ -8,11 +8,45 @@
 | `common-web` | MVC `ApiResponse`, `GlobalExceptionHandler` 자동 등록 |
 | `common-security` | JWT 인증과 역할 변환, MVC·WebFlux 필터 체인, 401·403 응답 |
 
-`common-web`과 `common-security`는 각각 `common-core`를 사용합니다. 게이트웨이는 `common-core`와 `common-security`를 가져옵니다.
+## 의존성 추가
+
+Java 21과 Spring Boot 4.0을 사용하는 프로젝트의 `build.gradle.kts`에 추가합니다.
+
+### GitHub Packages 저장소
+
+```kotlin
+repositories {
+    mavenCentral()
+    maven {
+        url = uri("https://maven.pkg.github.com/dukkaebi/dukkaebi-common")
+        credentials {
+            username = providers.environmentVariable("GITHUB_ACTOR").orNull
+            password = providers.environmentVariable("GITHUB_TOKEN").orNull
+        }
+        content {
+            includeGroup("com.ducami")
+        }
+    }
+}
+```
+
+로컬에서는 `GITHUB_ACTOR`에 GitHub 사용자 이름을, `GITHUB_TOKEN`에 `read:packages` 권한이 있는 classic PAT를 지정합니다. GitHub Actions에서는 패키지 읽기 권한이 있는 워크플로 토큰을 `GITHUB_TOKEN` 환경 변수로 전달합니다. [GitHub Packages 인증 문서](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-gradle-registry#authenticating-to-github-packages)
+
+### Gradle 의존성
+
+위 모듈 표에서 필요한 항목을 골라 `dependencies`에 추가합니다.
+
+```kotlin
+dependencies {
+    implementation("com.ducami:common-core:0.1.0")
+    implementation("com.ducami:common-web:0.1.0")
+    implementation("com.ducami:common-security:0.1.0")
+}
+```
+
+`common-web`이나 `common-security`를 추가하면 `common-core`도 함께 설치됩니다.
 
 ## 서비스에서 사용하기
-
-같은 상위 폴더에 서비스 저장소와 `dukkaebi-common`이 있으면 Gradle composite build로 연결됩니다. 공통 코드가 다른 경로에 있으면 `DUKKAEBI_COMMON_DIR`에 지정합니다. 독립 빌드에서는 서비스의 `commonVersion`에 맞는 패키지를 읽습니다.
 
 Spring Security의 Resource Server가 JWT 서명을 검증합니다. 공통 보안 설정은 Servlet과 WebFlux에 `JwtTimestampValidator`, `JwtValidator`, `JwtAuthenticationConverter`를 등록합니다. `exp`는 필수이며 시간 오차 허용은 0초입니다. `JwtValidator`는 `dukkaebi-api` audience와 회원 ID, 세션 ID, 역할을 확인합니다. 변환기는 `roles` 배열을 `ROLE_` 권한으로 매핑하고, 배열이 없는 기존 JWT에는 `role`을 사용합니다. 컨트롤러는 `@AuthenticationPrincipal JwtPrincipal`로 회원 ID와 세션 ID를 받을 수 있습니다.
 
@@ -35,5 +69,3 @@ dukkaebi:
 ## 빌드와 배포
 
 `./gradlew check`가 세 모듈을 검사합니다. 새 버전을 배포하려면 `gradle.properties`의 `commonVersion`을 올리고 GitHub Actions의 `Publish GitHub Packages` 워크플로를 실행합니다. 워크플로는 테스트를 실행한 뒤 저장소의 `GITHUB_TOKEN`으로 세 모듈을 게시합니다.
-
-서비스의 `commonVersion`을 게시된 버전으로 맞추면 GitHub Packages에서 의존성을 읽습니다. 독립 CI에서는 패키지 읽기 권한이 있는 `GITHUB_TOKEN`을 사용합니다. 로컬에서 원격 패키지를 읽을 때는 `GITHUB_ACTOR`에 GitHub 사용자 이름을, `GITHUB_TOKEN`에 `read:packages` 권한이 있는 classic PAT를 지정합니다.
