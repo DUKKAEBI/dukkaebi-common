@@ -1,17 +1,16 @@
-package com.ducami.common.security.jwt.validator;
+package com.ducami.common.security.jwt;
 
-import com.ducami.common.security.jwt.model.JwtPayload;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtAudienceValidator;
-import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 
 public class JwtValidator implements OAuth2TokenValidator<Jwt> {
 
-    private final JwtAudienceValidator audienceValidator = new JwtAudienceValidator(JwtPayload.AUDIENCE);
+    private final JwtAudienceValidator audienceValidator =
+            new JwtAudienceValidator(JwtPayloadParser.AUDIENCE);
 
     @Override
     public OAuth2TokenValidatorResult validate(Jwt jwt) {
@@ -20,11 +19,11 @@ public class JwtValidator implements OAuth2TokenValidator<Jwt> {
             return audience;
         }
         try {
-            JwtPayload.read(jwt);
+            JwtPayloadParser.parse(jwt);
             return OAuth2TokenValidatorResult.success();
-        } catch (InvalidBearerTokenException error) {
+        } catch (IllegalArgumentException error) {
             return OAuth2TokenValidatorResult.failure(
-                    new OAuth2Error(OAuth2ErrorCodes.INVALID_TOKEN, error.getMessage(), null));
+                    new OAuth2Error(OAuth2ErrorCodes.INVALID_TOKEN, "Invalid access token", null));
         }
     }
 }

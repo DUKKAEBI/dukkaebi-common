@@ -1,11 +1,10 @@
-package com.ducami.common.security.jwt.model;
+package com.ducami.common.security.jwt;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ducami.common.security.authentication.JwtPrincipal;
 import com.ducami.common.security.autoconfigure.JwtSecurityConfiguration;
-import com.ducami.common.security.jwt.converter.JwtAuthenticationConverter;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -17,9 +16,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.FactorGrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtValidators;
-import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 
 public class JwtPayloadTest {
 
@@ -39,7 +38,7 @@ public class JwtPayloadTest {
     @Test
     public void authentication_usesAllSignedRoles() {
         var jwt = token().claim("roles", List.of("MEMBER", "ADMIN")).build();
-        var converter = new JwtAuthenticationConverter();
+        var converter = new DukkaebiJwtAuthenticationConverter();
         var authentication = converter.convert(jwt);
 
         assertThat(authentication.getPrincipal()).isEqualTo(new JwtPrincipal(42, SESSION_ID));
@@ -48,17 +47,36 @@ public class JwtPayloadTest {
                 .extracting(GrantedAuthority::getAuthority)
                 .containsExactlyInAnyOrder(
                         "ROLE_MEMBER", "ROLE_ADMIN", FactorGrantedAuthority.BEARER_AUTHORITY);
-        assertThat(JwtPayload.read(jwt).sessionId()).isEqualTo(SESSION_ID);
+        assertThat(JwtPayloadParser.parse(jwt).sessionId()).isEqualTo(SESSION_ID);
     }
 
     @Test
-    public void read_preservesLegacySingleRoleWithoutOverridingRoles() {
-        var builder = token().claim("role", "ADMIN");
-        assertThat(JwtPayload.read(builder.build()).roles()).containsExactly("ADMIN");
+    public void authenticationBuilder_preservesPrincipalAndJwt() {
+        var jwt = token().claim("roles", List.of("MEMBER")).build();
+        var authentication = new DukkaebiJwtAuthenticationConverter().convert(jwt);
 
-        var jwt = builder.claim("roles", List.of()).build();
-        assertThatThrownBy(() -> JwtPayload.read(jwt))
-                .isInstanceOf(InvalidBearerTokenException.class);
+        var rebuilt =
+                authentication.toBuilder()
+                        .authorities(authorities ->
+                                authorities.add(new SimpleGrantedAuthority("ROLE_ADMIN")))
+                        .build();
+
+        assertThat(rebuilt.getPrincipal()).isEqualTo(authentication.getPrincipal());
+        assertThat(rebuilt.getToken()).isSameAs(jwt);
+        assertThat(rebuilt.getName()).isEqualTo("42");
+        assertThat(rebuilt.isAuthenticated()).isTrue();
+        assertThat(rebuilt.getAuthorities())
+                .extracting(GrantedAuthority::getAuthority)
+                .contains("ROLE_MEMBER", "ROLE_ADMIN");
+    }
+
+    @Test
+    public void read_requiresNonEmptyRolesArray() {
+        var builder = token().claim("role", "ADMIN");
+        assertThatThrownBy(() -> JwtPayloadParser.parse(builder.build()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> JwtPayloadParser.parse(builder.claim("roles", List.of()).build()))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -77,7 +95,7 @@ public class JwtPayloadTest {
 
         var wrongSubject = builder.subject("0").build();
         var wrongAudience = builder.subject("42").audience(List.of("another-api")).build();
-        builder.audience(List.of(JwtPayload.AUDIENCE));
+        builder.audience(List.of(JwtPayloadParser.AUDIENCE));
         var expired = builder.expiresAt(NOW.minusSeconds(1)).build();
         var missingExpiration = builder.claims(claims -> claims.remove("exp")).build();
 

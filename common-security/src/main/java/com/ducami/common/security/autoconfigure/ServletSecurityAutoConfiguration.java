@@ -1,6 +1,6 @@
 package com.ducami.common.security.autoconfigure;
 
-import com.ducami.common.security.jwt.converter.JwtAuthenticationConverter;
+import com.ducami.common.security.jwt.DukkaebiJwtAuthenticationConverter;
 import com.ducami.common.security.properties.SecurityProperties;
 import com.ducami.common.security.servlet.ServletSecurityErrors;
 import lombok.RequiredArgsConstructor;
@@ -44,7 +44,9 @@ public class ServletSecurityAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(SecurityFilterChain.class)
     public SecurityFilterChain dukkaebiSecurityFilterChain(
-            HttpSecurity http, ServletSecurityErrors errors, JwtAuthenticationConverter converter)
+            HttpSecurity http,
+            ServletSecurityErrors errors,
+            DukkaebiJwtAuthenticationConverter converter)
             throws Exception {
         var unauthorized = unauthorizedHandler(errors);
         var forbidden = forbiddenHandler(errors);
@@ -68,12 +70,12 @@ public class ServletSecurityAutoConfiguration {
     private void configureAuthorization(
             AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry
                     requests) {
-        for (var endpoint : properties.publicEndpoints()) {
-            requests.requestMatchers(endpoint.method(), endpoint.path()).permitAll();
-        }
         for (var endpoint : properties.roleEndpoints()) {
             requests.requestMatchers(endpoint.method(), endpoint.path())
                     .hasAnyRole(endpoint.roles().toArray(String[]::new));
+        }
+        for (var endpoint : properties.publicEndpoints()) {
+            requests.requestMatchers(endpoint.method(), endpoint.path()).permitAll();
         }
         requests.anyRequest().authenticated();
     }

@@ -1,6 +1,6 @@
 package com.ducami.common.security.autoconfigure;
 
-import com.ducami.common.security.jwt.converter.JwtAuthenticationConverter;
+import com.ducami.common.security.jwt.DukkaebiJwtAuthenticationConverter;
 import com.ducami.common.security.properties.SecurityProperties;
 import com.ducami.common.security.reactive.ReactiveSecurityErrors;
 import lombok.RequiredArgsConstructor;
@@ -46,7 +46,7 @@ public class ReactiveSecurityAutoConfiguration {
     public SecurityWebFilterChain dukkaebiSecurityWebFilterChain(
             ServerHttpSecurity http,
             ReactiveSecurityErrors errors,
-            JwtAuthenticationConverter converter) {
+            DukkaebiJwtAuthenticationConverter converter) {
         var unauthorized = unauthorizedHandler(errors);
         var forbidden = forbiddenHandler(errors);
         var reactiveConverter = new ReactiveJwtAuthenticationConverterAdapter(converter);
@@ -68,12 +68,12 @@ public class ReactiveSecurityAutoConfiguration {
     }
 
     private void configureAuthorization(ServerHttpSecurity.AuthorizeExchangeSpec requests) {
-        for (var endpoint : properties.publicEndpoints()) {
-            requests.pathMatchers(endpoint.method(), endpoint.path()).permitAll();
-        }
         for (var endpoint : properties.roleEndpoints()) {
             requests.pathMatchers(endpoint.method(), endpoint.path())
                     .hasAnyRole(endpoint.roles().toArray(String[]::new));
+        }
+        for (var endpoint : properties.publicEndpoints()) {
+            requests.pathMatchers(endpoint.method(), endpoint.path()).permitAll();
         }
         requests.anyExchange().authenticated();
     }

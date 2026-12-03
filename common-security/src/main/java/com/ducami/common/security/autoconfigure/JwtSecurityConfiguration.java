@@ -1,7 +1,7 @@
 package com.ducami.common.security.autoconfigure;
 
-import com.ducami.common.security.jwt.converter.JwtAuthenticationConverter;
-import com.ducami.common.security.jwt.validator.JwtValidator;
+import com.ducami.common.security.jwt.DukkaebiJwtAuthenticationConverter;
+import com.ducami.common.security.jwt.JwtValidator;
 import java.time.Clock;
 import java.time.Duration;
 import org.springframework.beans.factory.ObjectProvider;
@@ -27,8 +27,8 @@ public class JwtSecurityConfiguration {
     }
 
     @Bean
-    @ConditionalOnMissingBean(JwtAuthenticationConverter.class)
-    public JwtAuthenticationConverter jwtAuthenticationConverter() {
-        return new JwtAuthenticationConverter();
+    @ConditionalOnMissingBean(DukkaebiJwtAuthenticationConverter.class)
+    public DukkaebiJwtAuthenticationConverter dukkaebiJwtAuthenticationConverter() {
+        return new DukkaebiJwtAuthenticationConverter();
     }
 }

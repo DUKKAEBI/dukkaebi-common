@@ -39,10 +39,10 @@ public record SecurityProperties(
         public RoleEndpoint {
             validatePath(path);
             if (roles == null
-                    || roles.isEmpty()
-                    || roles.stream()
-                            .anyMatch(role ->
-                                    !role.matches("[A-Z][A-Z0-9_]*") || role.startsWith("ROLE_"))) {
+                || roles.isEmpty()
+                || roles.stream()
+                    .anyMatch(role ->
+                            !role.matches("[A-Z][A-Z0-9_]*") || role.startsWith("ROLE_"))) {
                 throw new IllegalArgumentException(
                         "Role endpoints require role names without the ROLE_ prefix");
             }
