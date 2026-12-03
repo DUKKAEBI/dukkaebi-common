@@ -8,4 +8,8 @@ public interface StatusCode {
     int getStatus();
 
     String getMessage();
+
+    default DomainException failure() {
+        return DomainException.of(this);
+    }
 }
