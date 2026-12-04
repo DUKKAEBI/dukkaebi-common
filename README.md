@@ -7,6 +7,9 @@
 | `common-core` | `BaseResponse`, `ErrorResponse`, 공통 상태 코드와 예외 |
 | `common-web` | MVC `ApiResponse`, `GlobalExceptionHandler` 자동 등록 |
 | `common-security` | JWT 인증과 역할 변환, MVC·WebFlux 필터 체인, 401·403 응답 |
+| `common-grpc` | gRPC 서버의 `DomainException` 상태 코드 변환 |
+| `common-rabbitmq` | RabbitMQ JSON 변환기와 `dukkaebi.events` topic exchange |
+| `dukkaebi-contracts` | 서비스 간 Protobuf 계약과 생성된 Java 메시지 및 gRPC 스텁 |
 
 ## 의존성 추가
 
@@ -38,13 +41,19 @@ repositories {
 
 ```kotlin
 dependencies {
-    implementation("com.ducami:common-core:0.1.3")
-    implementation("com.ducami:common-web:0.1.3")
-    implementation("com.ducami:common-security:0.1.3")
+    implementation("com.ducami:common-core:0.1.4")
+    implementation("com.ducami:common-web:0.1.4")
+    implementation("com.ducami:common-security:0.1.4")
 }
 ```
 
 `common-web`이나 `common-security`를 추가하면 `common-core`도 함께 설치됩니다.
+
+### 유저 조회 gRPC 계약
+
+[`user.proto`](dukkaebi-contracts/src/main/proto/dukkaebi/user/v1/user.proto)는 유저 ID로 ID와 닉네임을 조회하는 `dukkaebi.user.v1.UserService/GetUser`를 정의합니다. `./gradlew :dukkaebi-contracts:build`로 메시지와 스텁을 생성합니다. 제공 서비스는 `UserServiceGrpc.UserServiceImplBase`를 구현하고 호출 서비스는 `UserServiceGrpc`의 스텁을 사용합니다.
+
+의존성은 `implementation("com.ducami:dukkaebi-contracts:0.1.4")`로 선언합니다. 로컬 소스로 확인하려면 서비스를 이 저장소와 나란히 두고 서비스의 `settings.gradle.kts`에 `includeBuild("../dukkaebi-common")`을 추가합니다.
 
 ## 서비스에서 사용하기
 
@@ -68,9 +77,15 @@ dukkaebi:
 
 공개 경로는 HTTP 메서드를 지정합니다. 역할 경로에서 메서드를 생략하면 해당 경로의 모든 메서드에 적용됩니다. 역할 경로, 공개 경로, 일반 인증 순서로 검사합니다. 공개 패턴에 관리자 경로가 포함돼도 역할 규칙이 먼저 적용됩니다. 같은 경로의 `GET`을 공개하고 쓰기를 보호하려면 역할 규칙에 쓰기 메서드를 지정합니다. 두 목록을 생략하면 전체 경로에 인증이 필요합니다. 서비스가 자체 보안 체인이나 MVC 예외 처리기를 등록한 경우 Spring Boot는 그 빈을 사용합니다.
 
+## 서비스 간 통신
+
+`common-grpc`를 사용하는 gRPC 서버에서 `DomainException`을 던지면 Spring gRPC가 등록된 처리기를 호출합니다. 예를 들어 HTTP 오류 코드 400은 gRPC `INVALID_ARGUMENT`, 403은 `PERMISSION_DENIED`, 404는 `NOT_FOUND`가 됩니다. 클라이언트가 반환하는 HTTP 상태와 오류 본문은 호출 서비스에서 정합니다.
+
+`common-rabbitmq`를 가져오면 Spring Boot가 `RabbitTemplate`과 리스너에 JSON 변환기를 연결합니다. 공용 topic exchange는 `dukkaebi.events`이며, 큐 이름과 라우팅 키는 각 서비스에서 정합니다. Auth와 Catalog에서는 `rabbitmq` 프로필로 `user.updated` 이벤트를 실습할 수 있습니다.
+
 ## 빌드와 배포
 
-`./gradlew check`가 세 모듈의 포맷과 테스트를 검사합니다. `v1.0.1`처럼 `v`로 시작하는 버전 태그를 푸시하면 GitHub Actions가 태그를 가리키는 커밋을 검사한 뒤 세 모듈을 GitHub Packages에 게시합니다. Maven 버전은 태그에서 `v`를 뺀 `1.0.1`입니다.
+`./gradlew check`가 모듈을 검사합니다. `v1.0.1`처럼 `v`로 시작하는 버전 태그를 푸시하면 GitHub Actions가 태그를 가리키는 커밋을 검사한 뒤 각 모듈을 GitHub Packages에 게시합니다. Maven 버전은 태그에서 `v`를 뺀 `1.0.1`입니다.
 
 ```bash
 git tag v1.0.1

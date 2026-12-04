@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package dukkaebi.user.v1;
+
+option java_multiple_files = true;
+option java_package = "com.ducami.contracts.user.v1";
+option java_outer_classname = "UserProto";
+
+service UserService {
+  // Looks up the summary for an existing user by ID.
+  rpc GetUser(GetUserRequest) returns (GetUserResponse);
+}
+
+message GetUserRequest {
+  // The user's positive numeric ID.
+  int64 user_id = 1;
+}
+
+message GetUserResponse {
+  int64 user_id = 1;
+  string nickname = 2;
+}
