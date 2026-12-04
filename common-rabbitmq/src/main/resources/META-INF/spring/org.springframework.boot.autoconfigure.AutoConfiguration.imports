@@ -1,1 +1,2 @@
 com.ducami.common.rabbitmq.autoconfigure.RabbitMqAutoConfiguration
+com.ducami.common.rabbitmq.autoconfigure.RabbitEventPublisherAutoConfiguration

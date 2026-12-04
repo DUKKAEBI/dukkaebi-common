@@ -8,8 +8,8 @@
 | `common-web` | MVC `ApiResponse`, `GlobalExceptionHandler` 자동 등록 |
 | `common-security` | JWT 인증과 역할 변환, MVC·WebFlux 필터 체인, 401·403 응답 |
 | `common-grpc` | gRPC 서버의 `DomainException` 상태 코드 변환 |
-| `common-rabbitmq` | RabbitMQ JSON 변환기와 `dukkaebi.events` topic exchange |
-| `dukkaebi-contracts` | 서비스 간 Protobuf 계약과 생성된 Java 메시지 및 gRPC 스텁 |
+| `common-rabbitmq` | RabbitMQ 공통 이벤트 발행, JSON 변환기와 `dukkaebi.events` topic exchange |
+| `dukkaebi-contracts` | 서비스 간 gRPC 계약과 생성된 Java 메시지 및 스텁, 공통 이벤트 메시지 계약 |
 
 ## 의존성 추가
 
@@ -41,9 +41,9 @@ repositories {
 
 ```kotlin
 dependencies {
-    implementation("com.ducami:common-core:0.1.4")
-    implementation("com.ducami:common-web:0.1.4")
-    implementation("com.ducami:common-security:0.1.4")
+    implementation("com.ducami:common-core:0.1.5")
+    implementation("com.ducami:common-web:0.1.5")
+    implementation("com.ducami:common-security:0.1.5")
 }
 ```
 
@@ -53,7 +53,12 @@ dependencies {
 
 [`user.proto`](dukkaebi-contracts/src/main/proto/dukkaebi/user/v1/user.proto)는 유저 ID로 ID와 닉네임을 조회하는 `dukkaebi.user.v1.UserService/GetUser`를 정의합니다. `./gradlew :dukkaebi-contracts:build`로 메시지와 스텁을 생성합니다. 제공 서비스는 `UserServiceGrpc.UserServiceImplBase`를 구현하고 호출 서비스는 `UserServiceGrpc`의 스텁을 사용합니다.
 
-의존성은 `implementation("com.ducami:dukkaebi-contracts:0.1.4")`로 선언합니다. 로컬 소스로 확인하려면 서비스를 이 저장소와 나란히 두고 서비스의 `settings.gradle.kts`에 `includeBuild("../dukkaebi-common")`을 추가합니다.
+의존성은 `implementation("com.ducami:dukkaebi-contracts:0.1.5")`로 선언합니다. 로컬 소스로 확인하려면 서비스를 이 저장소와 나란히 두고 서비스의 `settings.gradle.kts`에 `includeBuild("../dukkaebi-common")`을 추가합니다.
+
+### RabbitMQ 이벤트 메시지 계약
+
+[`EventEnvelope<T>`](dukkaebi-contracts/src/main/java/com/ducami/contracts/event/EventEnvelope.java)는 이벤트 본문을 `data`에 담고, `eventId`(이벤트 ID), `eventType`(이벤트 이름), `version`(계약 버전), `occurredAt`(발생 시각)을 함께 전달하는 Java record입니다.
+각 메시지 타입은 `EventSchema`를 구현하고 이벤트 이름과 버전을 정의합니다. Auth와 Catalog는 이벤트 이름이 `user.updated`인 버전 1 계약에 [`UserUpdate`](dukkaebi-contracts/src/main/java/com/ducami/contracts/user/v1/UserUpdate.java)를 사용합니다.
 
 ## 서비스에서 사용하기
 
@@ -81,7 +86,9 @@ dukkaebi:
 
 `common-grpc`를 사용하는 gRPC 서버에서 `DomainException`을 던지면 Spring gRPC가 등록된 처리기를 호출합니다. 예를 들어 HTTP 오류 코드 400은 gRPC `INVALID_ARGUMENT`, 403은 `PERMISSION_DENIED`, 404는 `NOT_FOUND`가 됩니다. 클라이언트가 반환하는 HTTP 상태와 오류 본문은 호출 서비스에서 정합니다.
 
-`common-rabbitmq`를 가져오면 Spring Boot가 `RabbitTemplate`과 리스너에 JSON 변환기를 연결합니다. 공용 topic exchange는 `dukkaebi.events`이며, 큐 이름과 라우팅 키는 각 서비스에서 정합니다. Auth와 Catalog에서는 `rabbitmq` 프로필로 `user.updated` 이벤트를 실습할 수 있습니다.
+`common-rabbitmq`를 가져오면 Spring Boot가 `RabbitTemplate`과 리스너에 JSON 변환기를 연결합니다. `RabbitEventPublisher.publish(event)`는 이벤트 ID와 발생 시각을 채워 `EventEnvelope`를 만들고, 이벤트 이름을 라우팅 키로 사용해 `dukkaebi.events` topic exchange에 보냅니다. 소비 서비스가 해당 키를 구독할 큐를 정의합니다. Auth와 Catalog에서는 `rabbitmq` 프로필로 `user.updated` 이벤트를 실습할 수 있습니다.
+
+`rabbitmq` 프로필에서 트랜잭션 안의 `ApplicationEventPublisher.publishEvent(event)`에 `EventSchema` 구현체를 넘기면 공통 리스너가 커밋 후 전송합니다. 롤백되거나 활성 트랜잭션이 없으면 전송하지 않습니다.
 
 ## 빌드와 배포
 
