@@ -27,7 +27,7 @@ public final class DukkaebiJwtAuthenticationToken
 
     @Override
     public String getName() {
-        return getToken().getSubject();
+        return Long.toString(getPrincipal().userId());
     }
 
     @Override

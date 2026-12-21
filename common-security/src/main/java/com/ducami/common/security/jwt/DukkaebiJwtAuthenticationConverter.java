@@ -17,20 +17,19 @@ public class DukkaebiJwtAuthenticationConverter
 
     @Override
     public DukkaebiJwtAuthenticationToken convert(Jwt jwt) {
-        JwtPayload payload;
+        JwtPrincipal principal;
         try {
-            payload = JwtPayloadParser.parse(jwt);
+            principal = JwtPayloadParser.parse(jwt);
         } catch (IllegalArgumentException error) {
             throw new InvalidBearerTokenException("Invalid access token", error);
         }
 
         List<GrantedAuthority> authorities = new ArrayList<>();
-        for (String role : payload.roles()) {
-            authorities.add(new SimpleGrantedAuthority(JwtPayloadParser.ROLE_PREFIX + role));
+        for (String role : principal.roles()) {
+            authorities.add(new SimpleGrantedAuthority(JwtConstants.ROLE_PREFIX + role));
         }
         authorities.add(
                 FactorGrantedAuthority.fromAuthority(FactorGrantedAuthority.BEARER_AUTHORITY));
-        var principal = new JwtPrincipal(payload.userId(), payload.sessionId());
         return new DukkaebiJwtAuthenticationToken(jwt, principal, authorities);
     }
 }

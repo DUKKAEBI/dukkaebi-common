@@ -28,7 +28,7 @@ public class JwtPayloadTest {
     @Test
     public void constructor_copiesRoles() {
         var roles = new HashSet<>(Set.of("MEMBER"));
-        var payload = new JwtPayload(42, SESSION_ID, roles);
+        var payload = new JwtPrincipal(42, SESSION_ID, roles);
 
         roles.add("ADMIN");
 
@@ -41,7 +41,8 @@ public class JwtPayloadTest {
         var converter = new DukkaebiJwtAuthenticationConverter();
         var authentication = converter.convert(jwt);
 
-        assertThat(authentication.getPrincipal()).isEqualTo(new JwtPrincipal(42, SESSION_ID));
+        assertThat(authentication.getPrincipal())
+                .isEqualTo(new JwtPrincipal(42, SESSION_ID, Set.of("ADMIN", "MEMBER")));
         assertThat(authentication.getToken()).isSameAs(jwt);
         assertThat(authentication.getAuthorities())
                 .extracting(GrantedAuthority::getAuthority)
@@ -89,17 +90,42 @@ public class JwtPayloadTest {
                         List.of(
                                 config.accessTokenTimestampValidator(
                                         beans.getBeanProvider(Clock.class)),
-                                config.jwtValidator()));
+                                config.jwtValidator(beans.getBeanProvider(Clock.class))));
         var builder = token().claim("roles", List.of("MEMBER"));
         assertThat(validator.validate(builder.build()).hasErrors()).isFalse();
 
         var wrongSubject = builder.subject("0").build();
         var wrongAudience = builder.subject("42").audience(List.of("another-api")).build();
-        builder.audience(List.of(JwtPayloadParser.AUDIENCE));
+        builder.audience(List.of(JwtConstants.AUDIENCE));
+        var boundary = builder.expiresAt(NOW).build();
         var expired = builder.expiresAt(NOW.minusSeconds(1)).build();
         var missingExpiration = builder.claims(claims -> claims.remove("exp")).build();
 
-        for (var jwt : List.of(wrongSubject, wrongAudience, expired, missingExpiration)) {
+        for (var jwt : List.of(wrongSubject, wrongAudience, boundary, expired, missingExpiration)) {
+            assertThat(validator.validate(jwt).hasErrors()).isTrue();
+        }
+    }
+
+    @Test
+    void validationRejectsAmbiguousClaimsAndMissingMetadata() {
+        var validator = new JwtValidator(Clock.fixed(NOW, ZoneOffset.UTC));
+        for (var jwt :
+                List.of(
+                        token().claim("roles", List.of("MEMBER")).header("alg", "HS256").build(),
+                        token().claim("roles", List.of("MEMBER"))
+                                .issuedAt(NOW.plusSeconds(1))
+                                .build(),
+                        token().claim("roles", List.of("MEMBER")).claim("sid", "0-0-0-0-1").build(),
+                        token().claim("roles", List.of("MEMBER")).subject("+42").build(),
+                        token().claim("roles", List.of("MEMBER")).subject("042").build(),
+                        token().claim("roles", List.of("MEMBER", "MEMBER")).build(),
+                        token().claim("roles", List.of("ROLE_ADMIN")).build(),
+                        token().claim("roles", List.of("MEMBER"))
+                                .claims(c -> c.remove("iat"))
+                                .build(),
+                        token().claim("roles", List.of("MEMBER"))
+                                .claims(c -> c.remove("jti"))
+                                .build())) {
             assertThat(validator.validate(jwt).hasErrors()).isTrue();
         }
     }
@@ -110,6 +136,8 @@ public class JwtPayloadTest {
                 .subject("42")
                 .audience(List.of("dukkaebi-api"))
                 .claim("sid", SESSION_ID.toString())
+                .claim("jti", UUID.randomUUID().toString())
+                .issuedAt(NOW.minusSeconds(30))
                 .expiresAt(NOW.plusSeconds(60));
     }
 }

@@ -17,6 +17,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -90,7 +91,7 @@ public class SecurityAutoConfigurationTest {
             var authenticated = get(client, port, ADMIN_PATH, admin);
             assertThat(authenticated.statusCode()).isEqualTo(200);
             assertThat(mapper.readValue(authenticated.body(), JwtPrincipal.class))
-                    .isEqualTo(new JwtPrincipal(42, SESSION_ID));
+                    .isEqualTo(new JwtPrincipal(42, SESSION_ID, Set.of("ADMIN", "MEMBER")));
 
             String wrongAudience = token(encoder, "another-api", expiresAt, "ADMIN");
             assertError(mapper, get(client, port, ADMIN_PATH, wrongAudience), 401, "UNAUTHORIZED");
@@ -118,6 +119,8 @@ public class SecurityAutoConfigurationTest {
         var claims =
                 JwtClaimsSet.builder()
                         .subject("42")
+                        .id(UUID.randomUUID().toString())
+                        .issuedAt(Instant.now().minusSeconds(60))
                         .audience(List.of(audience))
                         .claim("sid", SESSION_ID.toString())
                         .claim("roles", List.of(roles))

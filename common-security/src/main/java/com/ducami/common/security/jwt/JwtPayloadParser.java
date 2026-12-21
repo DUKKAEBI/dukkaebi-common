@@ -1,5 +1,6 @@
 package com.ducami.common.security.jwt;
 
+import com.ducami.common.security.authentication.JwtPrincipal;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -9,25 +10,34 @@ import org.springframework.security.oauth2.jwt.Jwt;
 
 public final class JwtPayloadParser {
 
-    public static final String AUDIENCE = "dukkaebi-api";
-    public static final String SESSION_ID_CLAIM = "sid";
-    public static final String ROLES_CLAIM = "roles";
-    static final String ROLE_PREFIX = "ROLE_";
     private static final Pattern ROLE_NAME = Pattern.compile("[A-Z][A-Z0-9_]*");
 
     private JwtPayloadParser() {}
 
-    public static JwtPayload parse(Jwt jwt) {
-        long userId = Long.parseLong(jwt.getSubject());
-        if (userId <= 0) {
+    public static JwtPrincipal parse(Jwt jwt) {
+        return new JwtPrincipal(
+                parseUserId(jwt.getSubject()),
+                parseSessionId(jwt.getClaims().get(JwtConstants.SESSION_ID)),
+                parseRoles(jwt.getClaims().get(JwtConstants.ROLES)));
+    }
+
+    private static long parseUserId(String subject) {
+        long userId = Long.parseLong(subject);
+        if (userId <= 0 || !Long.toString(userId).equals(subject)) {
             throw new IllegalArgumentException("User ID must be positive");
         }
-        Object sessionId = jwt.getClaims().get(SESSION_ID_CLAIM);
-        if (!(sessionId instanceof String id)) {
+        return userId;
+    }
+
+    private static UUID parseSessionId(Object claim) {
+        if (!(claim instanceof String id)) {
             throw new IllegalArgumentException("Session ID must be a UUID string");
         }
-        return new JwtPayload(
-                userId, UUID.fromString(id), parseRoles(jwt.getClaims().get(ROLES_CLAIM)));
+        UUID sessionId = UUID.fromString(id);
+        if (!sessionId.toString().equals(id)) {
+            throw new IllegalArgumentException("Invalid session ID");
+        }
+        return sessionId;
     }
 
     private static Set<String> parseRoles(Object claim) {
@@ -37,11 +47,13 @@ public final class JwtPayloadParser {
         Set<String> roles = new HashSet<>();
         for (Object name : names) {
             if (!(name instanceof String role)
-                    || role.startsWith(ROLE_PREFIX)
+                    || role.startsWith(JwtConstants.ROLE_PREFIX)
                     || !ROLE_NAME.matcher(role).matches()) {
                 throw new IllegalArgumentException("Invalid role name");
             }
-            roles.add(role);
+            if (!roles.add(role)) {
+                throw new IllegalArgumentException("Duplicate role");
+            }
         }
         return roles;
     }

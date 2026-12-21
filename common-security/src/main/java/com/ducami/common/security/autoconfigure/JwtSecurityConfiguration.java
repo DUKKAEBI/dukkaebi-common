@@ -22,8 +22,8 @@ public class JwtSecurityConfiguration {
     }
 
     @Bean
-    public JwtValidator jwtValidator() {
-        return new JwtValidator();
+    public JwtValidator jwtValidator(ObjectProvider<Clock> clocks) {
+        return new JwtValidator(clocks.getIfAvailable(Clock::systemUTC));
     }
 
     @Bean
